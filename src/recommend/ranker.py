@@ -35,12 +35,12 @@ def train_model(tx, start, art, customers, weeks, trees):
     return fit(data, weeks, trees)
 
 
-def fit(data, weeks, trees, **seeds):
+def fit(data, weeks, trees):
     data = data[data["week"] <= weeks]
     model = lgb.LGBMRanker(
         objective="lambdarank", n_estimators=trees, learning_rate=0.05, num_leaves=31, min_child_samples=100,
         subsample=0.8, subsample_freq=1, colsample_bytree=0.8, random_state=42, n_jobs=6,
-        deterministic=True, force_row_wise=True, verbose=-1, **seeds,
+        deterministic=True, force_row_wise=True, verbose=-1,
     )
     x = data.drop(columns=["c", "a", "label", "week"])
     group = data.groupby(["week", "c"], sort=False).size().to_numpy()

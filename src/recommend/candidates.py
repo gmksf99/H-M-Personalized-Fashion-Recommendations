@@ -4,7 +4,6 @@
 """
 import numpy as np
 import pandas as pd
-import scipy.sparse as sp
 
 from src.prepare.data import DATA, load_transactions
 
@@ -15,7 +14,6 @@ AGE_BINS = [0, 20, 30, 40, 50, 60, 200]
 ATTRIBUTES = ["product_type_no", "garment_group_no", "index_group_no", "colour_group_code"]
 INTERESTS = ["section_no", "department_no", "product_type_no"]  # 최근 관심사를 보는 단위
 ITEM_COLUMNS = ATTRIBUTES + ["section_no", "department_no"]
-LINK_DAYS, LINK_ITEMS = 90, 20  # 함께 산 상품 점수: 최근 90일 거래에서, 고객이 최근에 산 상품 20개를 기준으로
 
 
 def load():
@@ -102,48 +100,6 @@ def shared_stats(hist, cutoff, art, customers, max_pairs=None):
 
     return {"trend": trend, "design": design, "pop": pop, "by_age": by_age, "pairs": pairs[["a", "a2", "score"]], "sold": sold,
             "item": item, "same_age": same_age, "repeat": repeat}
-
-
-def link_stats(hist, cutoff, art):
-    """함께 많이 팔린 상품 점수 (7단계 피처). co_score와 달리 다른 날 산 것도 세고 인기 상품의 영향을 줄인다.
-
-    세 표 모두 [산 상품, 후보 상품] = 점수다. item: 같은 고객이 산 상품, next: 산 뒤 1~14일 안에 산 상품, design: 디자인 단위
-    """
-    recent = hist.loc[hist["day"] >= cutoff - LINK_DAYS, ["c", "a", "d", "day"]]
-
-    def popular(key, n):
-        """인기 상품일수록 작아지는 값. 구매 고객이 적은 상품의 점수가 튀지 않게 10명을 더한다."""
-        buyers = recent[["c", key]].drop_duplicates()[key].value_counts().reindex(range(n)).fillna(0).to_numpy()
-        return sp.diags((1 / np.sqrt(buyers + 10)).astype("float32"))
-
-    def together(key, n):
-        bought = recent[["c", key]].drop_duplicates()
-        size = bought.groupby("c")[key].transform("size").to_numpy()
-        keep = (size >= 2) & (size <= 100)  # 대량 구매는 연관성이 약하다
-        bought, size = bought[keep], size[keep]
-        row = pd.factorize(bought["c"])[0]
-        weight = (1 / np.sqrt(np.log1p(size))).astype("float32")  # 많이 산 고객은 한 쌍의 비중을 줄인다
-        table = sp.csr_matrix((weight, (row, bought[key].to_numpy())), shape=(row.max() + 1, n))
-        small = popular(key, n)
-        out = (small @ (table.T @ table).tocsr() @ small).tocsr()
-        out.sort_indices()
-        return out
-
-    n = len(art)
-    trips = recent[["c", "a", "day"]].drop_duplicates()
-    size = trips.groupby("c")["a"].transform("size")
-    trips = trips[(size >= 2) & (size <= 50)]
-    later = sp.csr_matrix((n, n), dtype="float32")
-    for part in range(6):  # 메모리를 아끼려고 고객을 나눠 센다
-        p = trips[trips["c"] % 6 == part]
-        p = p.merge(p, on="c")
-        gap = p["day_y"] - p["day_x"]
-        p = p[(gap >= 1) & (gap <= 14) & (p["a_x"] != p["a_y"])]
-        later = later + sp.csr_matrix((np.ones(len(p), "float32"), (p["a_x"].to_numpy(), p["a_y"].to_numpy())), shape=(n, n))
-    small = popular("a", n)
-    later = (small @ later @ small).tocsr()
-    later.sort_indices()
-    return {"item": together("a", n), "next": later, "design": together("d", art["d"].max() + 1)}
 
 
 def make_sources(own, stats, targets, art, customers):
@@ -247,50 +203,14 @@ def add_recent_features(x, own, stats, cutoff, art):
     return x.drop(columns="key")
 
 
-def add_link_features(x, own, links, cutoff, art):
-    """7단계에서 더한 피처: 고객이 최근에 산 상품들과 후보가 얼마나 함께 팔렸나. 14일마다 비중을 절반으로 줄인다."""
-    bought = own.groupby(["c", "a"])["day"].max().reset_index()
-    bought = bought.sort_values(["c", "day", "a"], ascending=[True, False, True])
-    bought = bought[bought.groupby("c").cumcount() < LINK_ITEMS]
-    bought["weight"] = 0.5 ** ((cutoff - bought["day"]) / 14)
-    bought["last"] = bought["day"] == bought.groupby("c")["day"].transform("max")
-
-    design, n = art["d"].to_numpy(), len(x)
-    out = np.zeros((n, 5), "float32")
-    c, a = x["c"].to_numpy(), x["a"].to_numpy()
-    people = np.unique(c)
-    for part in np.array_split(people, max(1, len(people) // 2500)):  # c 순서로 정렬된 후보를 고객별로 잘라 쓴다
-        lo, hi = np.searchsorted(c, part[0]), np.searchsorted(c, part[-1], "right")
-        rows = pd.DataFrame({"c": c[lo:hi], "to": a[lo:hi], "row": np.arange(hi - lo)}).merge(bought, on="c")
-        i, j, row, weight = (rows[k].to_numpy() for k in ("a", "to", "row", "weight"))
-
-        def total(values):
-            return np.bincount(row, values, hi - lo)
-
-        item = np.asarray(links["item"][i, j]).ravel() * (i != j)
-        later = np.asarray(links["next"][i, j]).ravel() * (i != j)
-        same = np.asarray(links["design"][design[i], design[j]]).ravel() * (design[i] != design[j])
-        best = np.zeros(hi - lo)
-        np.maximum.at(best, row, item)
-        out[lo:hi] = np.column_stack([total(item * weight), best, total(item * rows["last"].to_numpy()),
-                                      total(later * weight), total(same * weight)])
-    x[["link_sum", "link_max", "link_last_trip", "link_next", "link_design"]] = out
-    x["link_rank"] = x.groupby("c")["link_sum"].rank(ascending=False, method="min")
-    return x
-
-
 def candidates_for(own, stats, cutoff, targets, art, customers, use_color=True, features=True, recent=False):
-    """targets 고객의 후보와 피처. 정답이 필요 없어서 제출용 예측에도 쓴다. recent=True면 7단계 피처도 붙인다.
-
-    recent=True일 때는 stats["links"]에 link_stats의 결과가 있어야 한다.
-    """
+    """targets 고객의 후보와 피처. 정답이 필요 없어서 제출용 예측에도 쓴다. recent=True면 7단계 피처도 붙인다."""
     sources, co = make_sources(own, stats, targets, art, customers)
     cand = combine(sources, use_color)
     if features:
         cand = add_features(cand, own, stats, cutoff, sources, co, art, customers)
     if recent:
         cand = add_recent_features(cand, own, stats, cutoff, art)
-        cand = add_link_features(cand, own, stats["links"], cutoff, art)
     return cand, sources
 
 

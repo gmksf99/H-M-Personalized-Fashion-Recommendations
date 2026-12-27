@@ -6,11 +6,11 @@ import numpy as np
 import pandas as pd
 
 from src.recommend.baseline import K
-from src.recommend.candidates import candidates_for
+from src.recommend.candidates import candidates_for, shared_stats
 from src.prepare.data import DATA
 from src.prepare.full_data import load_full
 from src.recommend.ranker import top12
-from src.recommend.submit import END, full_stats, load_models, predict, sample_customers
+from src.recommend.submit import END, MAX_PAIRS, load_model, predict, sample_customers
 
 PATH = DATA / "recommendations_small.csv"
 CHUNK = 5_000
@@ -30,15 +30,15 @@ def routes(sources):
 
 def main():
     tx, art, customers = load_full()
-    models = load_models()
-    stats = full_stats(tx, END, art, customers)
+    model = load_model()
+    stats = shared_stats(tx, END, art, customers, MAX_PAIRS)
     sample = np.sort(sample_customers(customers))
     tx = tx[tx["c"].isin(sample)]
     recs, reasons = {}, {}
     for i in range(0, len(sample), CHUNK):
         targets = sample[i:i + CHUNK]
         cand, sources = candidates_for(tx[tx["c"].isin(targets)], stats, END, targets, art, customers, recent=True)
-        part = top12(cand, predict(models, cand))
+        part = top12(cand, predict(model, cand))
         route = routes(sources)
         for c, picked in part.items():
             reasons[c] = route.loc[[(c, a) for a in picked]].tolist()
