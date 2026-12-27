@@ -1,0 +1,16 @@
+# 원본/표본 데이터 (용량이 크고 재배포 대상이 아님)
+data/
+*.csv
+*.zip
+*.parquet
+
+# API 키
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# CatBoost 학습 때 자동으로 생기는 기록
+catboost_info/

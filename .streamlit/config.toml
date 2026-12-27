@@ -1,0 +1,12 @@
+[server]
+address = "localhost"  # 내 PC에서만 열린다
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#111111"
+
+[client]
+toolbarMode = "viewer"
