@@ -26,42 +26,6 @@ python -m venv .venv
 
 위에서부터 순서대로 실행하면 웹 화면이 열립니다.
 
-<details>
-<summary>평가와 실험을 다시 실행하는 명령</summary>
-
-위의 준비를 마친 뒤 실행합니다. 이 문서의 수치를 다시 확인할 때만 필요합니다.
-
-```powershell
-.\.venv\Scripts\python.exe -m src.prepare.check_split   # 1단계
-.\.venv\Scripts\python.exe -m src.eda.eda           # 2단계
-.\.venv\Scripts\python.exe -m src.recommend.baseline      # 3단계 (검증 주 비교)
-.\.venv\Scripts\python.exe -m src.recommend.baseline --final  # 3단계 (최종 평가)
-.\.venv\Scripts\python.exe -m src.eda.repurchase_by_design  # 4단계 (디자인 기준 재구매율)
-.\.venv\Scripts\python.exe -m src.recommend.ranker recall  # 4단계 (후보 Recall)
-.\.venv\Scripts\python.exe -m src.recommend.ranker valid   # 4단계 (설정 비교)
-.\.venv\Scripts\python.exe -m src.recommend.check_ranker   # 4단계 (누수 검사, 다른 색상 효과)
-.\.venv\Scripts\python.exe -m src.recommend.ranker final   # 4단계 (최종 평가)
-.\.venv\Scripts\python.exe -m src.search.eval_search choose  # 5단계 (임베딩 모델 비교)
-.\.venv\Scripts\python.exe -m src.search.eval_search    # 5단계 (검색 품질)
-.\.venv\Scripts\python.exe -m src.search.search "따뜻한 겨울 스웨터"  # 5단계 (직접 검색)
-.\.venv\Scripts\python.exe -m src.search.eval_search translate test  # 5단계 (질문 번역 전후 비교)
-.\.venv\Scripts\python.exe -m src.search.eval_search type  # 5단계 (상품 종류를 넣기 전후 비교)
-.\.venv\Scripts\python.exe -m src.search.check_answers  # 5단계 (답변 점검)
-.\.venv\Scripts\python.exe -m src.search.rag "해변에서 입을 비키니 추천해줘"  # 5단계 (번역+검색+답변)
-.\.venv\Scripts\python.exe -m src.agent.check_agent    # 6단계 (도구 선택 점검)
-.\.venv\Scripts\python.exe -m src.agent.agent "검은색 부츠 찾아줘"  # 6단계 (Agent에게 질문)
-.\.venv\Scripts\python.exe -m src.eda.eda_features   # 7단계 (추가 피처의 EDA)
-.\.venv\Scripts\python.exe experiments\features_build.py  # 7단계 (피처 7묶음 만들기)
-.\.venv\Scripts\python.exe experiments\features_compare.py  # 7단계 (피처 비교 실험)
-.\.venv\Scripts\python.exe experiments\features_plot.py  # 7단계 (피처 비교 그림)
-.\.venv\Scripts\python.exe experiments\customers_build.py  # 7단계 (학습 고객 수 비교 준비)
-.\.venv\Scripts\python.exe experiments\customers_compare.py  # 7단계 (학습 고객 수 비교)
-.\.venv\Scripts\python.exe -m src.recommend.submit valid   # 7단계 (검증 주 확인)
-.\.venv\Scripts\python.exe -m src.recommend.submit write   # 7단계 (제출 파일 만들기)
-```
-
-</details>
-
 ### 폴더 구조
 
 | 폴더 | 내용 |
