@@ -17,7 +17,21 @@
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m src.prepare.make_sample   # 0단계
+.\.venv\Scripts\python.exe -m src.prepare.make_sample                # 표본 만들기
+.\.venv\Scripts\python.exe -m src.prepare.full_data                  # 전체 거래 준비
+.\.venv\Scripts\python.exe -m src.recommend.submit train             # 최종 모델 학습
+.\.venv\Scripts\python.exe -m src.recommend.make_recommendations     # 고객별 추천 저장
+.\.venv\Scripts\python.exe -m streamlit run src\web\app.py           # 웹 화면 실행
+```
+
+위에서부터 순서대로 실행하면 웹 화면이 열립니다.
+
+<details>
+<summary>평가와 실험을 다시 실행하는 명령</summary>
+
+위의 준비를 마친 뒤 실행합니다. 이 문서의 수치를 다시 확인할 때만 필요합니다.
+
+```powershell
 .\.venv\Scripts\python.exe -m src.prepare.check_split   # 1단계
 .\.venv\Scripts\python.exe -m src.eda.eda           # 2단계
 .\.venv\Scripts\python.exe -m src.recommend.baseline      # 3단계 (검증 주 비교)
@@ -34,11 +48,8 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m src.search.eval_search type  # 5단계 (상품 종류를 넣기 전후 비교)
 .\.venv\Scripts\python.exe -m src.search.check_answers  # 5단계 (답변 점검)
 .\.venv\Scripts\python.exe -m src.search.rag "해변에서 입을 비키니 추천해줘"  # 5단계 (번역+검색+답변)
-.\.venv\Scripts\python.exe -m src.recommend.make_recommendations  # 6단계 (고객별 추천 미리 계산)
 .\.venv\Scripts\python.exe -m src.agent.check_agent    # 6단계 (도구 선택 점검)
 .\.venv\Scripts\python.exe -m src.agent.agent "검은색 부츠 찾아줘"  # 6단계 (Agent에게 질문)
-.\.venv\Scripts\python.exe -m streamlit run src\web\app.py  # 웹 화면
-.\.venv\Scripts\python.exe -m src.prepare.full_data      # 7단계 (전체 고객 거래 준비)
 .\.venv\Scripts\python.exe -m src.eda.eda_features   # 7단계 (추가 피처의 EDA)
 .\.venv\Scripts\python.exe experiments\features_build.py  # 7단계 (피처 7묶음 만들기)
 .\.venv\Scripts\python.exe experiments\features_compare.py  # 7단계 (피처 비교 실험)
@@ -46,11 +57,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe experiments\customers_build.py  # 7단계 (학습 고객 수 비교 준비)
 .\.venv\Scripts\python.exe experiments\customers_compare.py  # 7단계 (학습 고객 수 비교)
 .\.venv\Scripts\python.exe -m src.recommend.submit valid   # 7단계 (검증 주 확인)
-.\.venv\Scripts\python.exe -m src.recommend.submit train   # 7단계 (최종 모델 학습)
 .\.venv\Scripts\python.exe -m src.recommend.submit write   # 7단계 (제출 파일 만들기)
 ```
 
-6단계의 추천과 웹 화면은 7단계의 최종 모델을 씁니다. `full_data.py`와 `submit.py train`을 먼저 실행해야 합니다.
+</details>
 
 ### 폴더 구조
 
@@ -62,7 +72,6 @@ python -m venv .venv
 | `src/search/` | 임베딩 검색, 질문 번역과 답변(RAG), 검색 평가 |
 | `src/agent/` | MCP 서버, LangGraph Agent, 도구 선택 점검 |
 | `src/web/` | Streamlit 화면, 옷 그림 |
-| `src/docs/` | 구조 이미지 그리기 |
 | `experiments/` | 피처와 학습 고객 수 비교 실험 |
 | `outputs/` | 그래프와 화면 이미지 |
 
@@ -481,10 +490,3 @@ Streamlit으로 만들었고 내 PC에서만 열립니다(`http://localhost:8501
 
 - 추천 상품의 검은 배지는 상품이 후보에 들어온 경로입니다. LightGBM이 그 순위를 매긴 이유를 설명하는 것은 아닙니다.
 - 상품 사진 대신 상품 종류별 그림([src/web/drawings.py](src/web/drawings.py))에 색상 이름에 맞춘 대략의 색을 입혔습니다. 무늬와 세부 디자인은 실제 상품과 다릅니다.
-
-## 만들지 못한 것
-
-- 웹 화면 배포 (지금은 내 PC에서만 열립니다)
-- 이전 대화를 기억하는 기능 (지금은 질문 하나씩 따로 답합니다)
-- 전체 상품을 대상으로 한 검색
-- 실제 고객 반응을 확인하는 A/B 테스트
